@@ -36,6 +36,7 @@ Rules:
 - An error that a later step fixed is not a failure. Neither is waiting for a job, or searching again after finding nothing.
 - Check that each action used the right item, obeyed every limit and rule in the goal, and that the final message matches what the steps did.
 - Your quote must be copied exactly from the step you blame.
+- A check that could have been done but was not required is not a failure. Blame a step only if its result was wrong or a stated rule was broken.
 - If nothing went wrong, submit "healthy". If you suspect a problem but cannot prove it, submit "not_sure"."""
 
 

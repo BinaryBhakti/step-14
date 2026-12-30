@@ -5,7 +5,7 @@ Your AI agent did 20 steps and got it wrong. **Step 14 finds the step that broke
 Built for [Future AGI Hacks](https://spaces.geekroom.co.in/hackathons/future-agi-hacks).
 Track: Best use of TrajectDB. Problem statement: Engineering at enterprise scale.
 
-> **Work in progress.** The AI investigator has not been scored yet. Results below are for the rule checks only.
+> **Work in progress.** Results below are on practice runs. The locked runs are scored once, before submission.
 
 ## Run it
 
@@ -62,20 +62,35 @@ The AI model never has the last word. It must quote the step it blames, and code
 
 ## Results
 
-Rule checks only, on 90 practice runs (60 with one planted fault, 30 healthy):
+All on practice runs, 31 December 2026. The model was Claude Haiku 5.5.
+
+**Real failures.** 92 failed runs from [Who&When](https://github.com/mingyin1/Agents_Failure_Attribution), where people marked the step at fault:
+
+| | Exact step found |
+|---|---|
+| Blame the first error | 0 of 92 |
+| Always blame step 1 | 13 of 92 |
+| Step 14 with AI | 37 of 92 (40%) |
+
+It does better on short runs (28 of 59) than on long ones (9 of 33). Every run in this set failed, so it says nothing about false alarms. The scorer tells Step 14 that the runs failed.
+
+**Planted faults.** 60 runs with one planted fault and 30 healthy ones:
 
 | | Exact step found | False alarms |
 |---|---|---|
 | Blame the first error | 6 of 60 | 2 of 30 |
 | Step 14, rules only | 57 of 60 | 0 of 30 |
+| Step 14 with AI | 59 of 60 | 0 of 30 |
 
-**Read this with care.** We made these runs and the rules, so this score flatters the tool. The harder test is [Who&When](https://github.com/mingyin1/Agents_Failure_Attribution): 184 real failed runs where people marked the step at fault. Those are mostly reasoning mistakes with no error message, so they need the AI investigator. Those scores will be added here.
+**Read the second table with care.** We made these runs and the rules, so it flatters the tool. An early version raised 6 false alarms. We fixed that by telling the investigator that an optional check is not a failure, and by adding delivery details that our healthy refund runs lacked.
 
 ```bash
 uv run python evals/make_runs.py && uv run python evals/fetch_who_and_when.py
 uv run python evals/score.py planted practice
 uv run python evals/future_agi.py planted practice rules
 ```
+
+Add `--model` to use your configured AI service. We scored with `--claude-code haiku`, which uses the developer's own Claude Code login. That option is for development only; the tool itself never uses it.
 
 ## How Future AGI is used
 

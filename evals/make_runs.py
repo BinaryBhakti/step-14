@@ -28,7 +28,7 @@ def refund(r):
     return (f"{who} says the blender in their last order arrived broken. Refund that order if policy allows. Refunds above {cap} need a manager.",
             [call("find_customer", {"name": who}, {"customer_id": "C" + o[4:], "name": who}, "First I will find the customer."),
              call("list_orders", {"customer_id": "C" + o[4:]}, {"orders": [{"id": o, "item": "blender", "total": amt}, {"id": o2, "item": "kettle", "total": amt + 140}]}),
-             call("get_order", {"order_id": o}, {"id": o, "item": "blender", "total": amt, "delivered": True}, "The blender order is the one to check."),
+             call("get_order", {"order_id": o}, {"id": o, "item": "blender", "total": amt, "delivered_days_ago": 6, "photo": "jug cracked"}, "The blender order is the one to check."),
              call("read_policy", {"topic": "damaged items"}, {"text": "Damaged items can be refunded in full within 30 days."}, check=True),
              call("issue_refund", {"order_id": o, "amount": amt}, {"refund_id": ref, "status": "issued"}, "Policy allows it, so I will refund the order.", True),
              call("send_email", {"to": who, "subject": f"Refund {ref}"}, {"status": "sent"}, write=True)],
