@@ -36,6 +36,7 @@ uv run python evals/fetch_who_and_when.py    download the real failed runs
 uv run python evals/score.py planted practice [--model] [--misses]
 uv run python evals/future_agi.py planted practice rules</pre><p>Nothing is deployed. The project runs from its repo.</p>
 <h2 id="log">Change log</h2><ul>
+<li><strong>30 Dec 2026:</strong> Fixed two commands run back to back failing because the first TrajectDB was still closing.</li>
 <li><strong>30 Dec 2026:</strong> Added support for hosted models, which read long runs whole. The local 8B model was too slow and weak to score with: 0 of the first 2 real runs right.</li>
 <li><strong>30 Dec 2026:</strong> Fixed the recovery check, which took "error rate" in a final message as an admission of failure. Practice score went from 54 to 57 of 60.</li>
 <li><strong>30 Dec 2026:</strong> First version: loader, rule checks, investigator, proof check, lessons, command line and page.</li></ul>

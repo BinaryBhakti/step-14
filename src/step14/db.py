@@ -36,7 +36,11 @@ class DB:
             server = subprocess.Popen(
                 [binary, "serve", "--data", str(DATA), "--bind", URL.removeprefix("http://"), "--grpc-bind", "127.0.0.1:14317",
                  "--pg-bind", "127.0.0.1:15432", "--clickhouse-tcp-port", "19000"], stdout=log, stderr=log)
-        atexit.register(server.terminate)
+
+        def stop():  # wait, or the next command finds the data folder still locked
+            server.terminate()
+            server.wait(timeout=15)
+        atexit.register(stop)
         for _ in range(100):
             if db.alive():
                 return db
