@@ -102,6 +102,7 @@ Add `--model` to use your configured AI service. We scored with `--claude-code h
 
 ## Limits
 
+- It is weak on long runs whose mistakes leave no error. On the 21 practice runs with 25 or more steps, it found the exact step in 3. It tends to blame the late step where the agent guessed, while people blamed the early step that missed the information.
 - It names one step, the earliest one it can prove. Runs with several unrelated faults show only the first.
 - The rules understand English tool names and messages.
 - The page has no login and listens only on your own computer.
