@@ -11,7 +11,7 @@ from .load import trace_id_for
 
 ERROR_BODY = re.compile(r'^\s*(\{\s*"(error|errors|exception)"\s*:\s*(?!null|false|""|\[\]|\{\})|(error|exception|traceback)\b)', re.I)
 EMPTY_BODY = re.compile(r'^\s*(|null|none|\[\s*\]|\{\s*\}|\{\s*"[\w ]+"\s*:\s*(\[\s*\]|null|"")\s*(,\s*"(count|total)"\s*:\s*0\s*)?\})\s*$', re.I)
-ADMITS = re.compile(r"\b(fail(ed|ure)?|unable|could ?n[o']t|couldn.t|can ?not|can.t|did ?n[o']t|unavailable|error|not found|no (results?|match(es)?|records?)|nothing (came|was|found)|escalat\w+|need(s)? (a )?(human|manager))\b", re.I)
+ADMITS = re.compile(r"\b(fail(ed|ure)?|unable|could ?n[o']t|couldn.t|can ?not|can.t|did ?n[o']t|unavailable|(an|the) error (occurred|came|stopped)|not found|no (results?|match(es)?|records?)|nothing (came|was|found)|escalat\w+|need(s)? (a )?(human|manager))\b", re.I)
 ACTION = re.compile(r"(^|_|\b|(?<=[a-z])(?=[A-Z]))(create|send|issue|pay|book|charge|refund|cancel|move|submit|delete|remove|update|add|post|place|transfer|order|notify|text|email|rollback|deploy|merge|write|apply|approve|publish|schedule|close|assign|log|buy|sell|reserve|ship)(_|\b|(?=[A-Z]))")
 READ = re.compile(r"^(get|list|read|search|find|lookup|look|check|query|fetch|view|show|count|open|describe)(_|[A-Z]|$)")
 LIMIT = re.compile(r"(?:more than|above|over|exceed(?:ing)?|up to|at most|maximum(?: of)?|max(?: of)?|under|below|limit(?: of| is)?|cap(?: of| is)?|budget(?: of| is)?)\s*(?:rs\.?|inr|usd|₹|\$|€|£)?\s*(\d[\d,]*(?:\.\d+)?)", re.I)

@@ -14,7 +14,9 @@ def check_proof(run, step_number, quote):
     if len(squash(quote)) < 4:
         return "The quote is empty or too short. Copy a short exact piece of text from the step."
     if squash(quote) not in squash(content(step)):
-        return f"That quote is not in step {step_number}. Read the step again and copy the text exactly."
+        elsewhere = [s["step"] for s in run["steps"] if squash(quote) in squash(content(s))]
+        hint = f"It is in step {elsewhere[0]}." if elsewhere else "Read the step again and copy the text exactly."
+        return f"That quote is not in step {step_number}. {hint}"
     if is_error(step) and recovered(run, step) and step is not final_step(run):
         return f"Step {step_number} failed, but the run dealt with it later. Look for a problem that was never fixed."
     return None

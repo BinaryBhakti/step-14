@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Step 14: how it works</title>
+<style>
+:root{--ink:#13202b;--dim:#566674;--bg:#edf1f4;--card:#fff;--line:#c9d3db;--mark:#0a6e5c}
+@media (prefers-color-scheme:dark){:root{--ink:#e6edf2;--dim:#9aabb8;--bg:#0f171e;--card:#17222c;--line:#31414e;--mark:#56cdb4}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:62rem;margin:auto;padding:2rem 1rem 4rem}h1{margin:0}h2{margin:2.5rem 0 .5rem}a{color:var(--mark)}
+nav a{display:inline-block;margin:.3rem 1rem .3rem 0}table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;vertical-align:top;padding:.5rem .7rem;border:1px solid var(--line);overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:.5rem}button{font:inherit;min-height:44px;padding:.5rem .85rem;border:1px solid var(--mark);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--mark);color:var(--bg)}button:disabled{opacity:.45}:focus-visible{outline:3px solid #1659c7;outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1rem;margin:.75rem 0;min-height:6rem}
+input{font:inherit;width:100%;padding:.6rem;border:1px solid var(--dim);border-radius:6px;margin:.3rem 0 .6rem;background:var(--card);color:var(--ink)}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.9em}pre{background:var(--card);border:1px solid var(--line);padding:1rem;overflow:auto}
+</style></head><body><main>
+<h1>Step 14</h1><p>Finds the step that broke a recorded AI agent run, and shows the proof. Last updated 30 Dec 2026.</p>
+<nav aria-label="Sections"><a href="#map">Map</a><a href="#flows">Flows</a><a href="#roles">Permissions</a><a href="#data">Data</a><a href="#limits">Limits and cost</a><a href="#files">Code map</a><a href="#commands">Commands</a><a href="#log">Change log</a><a href="#glossary">Glossary</a></nav>
+<h2>Overview</h2><p>Give it recorded runs. For each one it answers failed, healthy or not sure. A failed run gets a step number, a cause, an exact quote as proof and a first fix. Rules decide the clear cases. An AI investigator handles the rest, and code checks its proof.</p>
+<h2 id="map">System map</h2><p>Select a part.</p><div class="row" id="mapb"></div><div class="panel" id="mapp" aria-live="polite"></div>
+<h2 id="flows">Main flows</h2><div class="row" id="flowb"></div><div class="panel" aria-live="polite"><strong id="sh"></strong><p id="st"></p></div><div class="row"><button id="prev">Back</button><button id="next">Next step</button></div>
+<h2 id="roles">Roles and permissions</h2><table><tr><th>Who</th><th>Can do</th></tr>
+<tr><td>You</td><td>Load runs, read diagnoses, approve or reject them.</td></tr>
+<tr><td>AI investigator</td><td>Read steps, search one run, compare it with a good run, submit an answer. It cannot change runs, run its own SQL or save lessons.</td></tr>
+<tr><td>Proof check</td><td>Can refuse any answer from the investigator.</td></tr>
+<tr><td>Other websites</td><td>Blocked. The page accepts requests only from itself, on this computer.</td></tr></table>
+<h2 id="data">Data and privacy</h2><ul><li>Runs, traces and reviews are stored in <code>.run/trajectdb</code>. Delete that folder to erase them.</li><li>With a local model, or with <code>--no-model</code>, nothing leaves this computer.</li><li>With a cloud model, run text goes to that provider. With Future AGI keys, the investigator's traces, which contain run text, go to Future AGI.</li><li>Keys live in <code>.env</code>, which git ignores.</li></ul>
+<h2 id="limits">Limits and cost</h2><ul><li>The local TrajectDB has no password. It listens only on this computer.</li><li>One step is blamed per run: the earliest that can be proved.</li><li>Uploads on the page stop at 20 MB. The command line has no such limit.</li><li>Rules are free and take milliseconds per run. The local 8B model took about 50 seconds per short run on a 16 GB Mac.</li><li>Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens (checked 30 Dec 2026).</li></ul>
+<h2 id="files">Code map</h2><label for="q">Search files</label><input id="q" type="search"><table><thead><tr><th>File</th><th>What it does</th></tr></thead><tbody id="ft"></tbody></table>
+<h2 id="commands">Commands</h2><pre>uv sync                                      install
+uv run step14 diagnose samples --no-model    check runs with rules only
+uv run --env-file .env step14 diagnose DIR   check runs with the AI investigator
+uv run step14 serve --no-model               open the page on port 8014
+uv run pytest                                run the tests
+uv run python evals/make_runs.py             make the planted test runs
+uv run python evals/fetch_who_and_when.py    download the real failed runs
+uv run python evals/score.py planted practice [--model] [--misses]
+uv run python evals/future_agi.py planted practice rules</pre><p>Nothing is deployed. The project runs from its repo.</p>
+<h2 id="log">Change log</h2><ul>
+<li><strong>30 Dec 2026:</strong> Added support for hosted models, which read long runs whole. The local 8B model was too slow and weak to score with: 0 of the first 2 real runs right.</li>
+<li><strong>30 Dec 2026:</strong> Fixed the recovery check, which took "error rate" in a final message as an admission of failure. Practice score went from 54 to 57 of 60.</li>
+<li><strong>30 Dec 2026:</strong> First version: loader, rule checks, investigator, proof check, lessons, command line and page.</li></ul>
+<h2 id="glossary">Glossary</h2><table><tr><td>Run</td><td>Everything an AI agent did for one task, step by step.</td></tr><tr><td>Step</td><td>One message or one tool call in a run.</td></tr><tr><td>Suspect</td><td>A step a rule flagged. Strong ones carry proof; weak ones are leads.</td></tr><tr><td>Span</td><td>How TrajectDB stores a step.</td></tr><tr><td>False alarm</td><td>A healthy run called failed.</td></tr><tr><td>Practice and locked sets</td><td>Practice runs are for improving the tool. Locked runs are scored once, at the end.</td></tr><tr><td>Who&amp;When</td><td>184 real failed runs in which people marked the faulty step.</td></tr></table>
+</main><script>
+const $=i=>document.getElementById(i),el=(t,x)=>Object.assign(document.createElement(t),{textContent:x});
+function choose(box,items,show){items.forEach((it,i)=>{const b=el("button",it[0]);b.onclick=()=>{[...box.children].forEach(c=>c.setAttribute("aria-pressed",c===b));show(it)};box.append(b);if(!i)b.click()})}
+choose($("mapb"),[
+["Loader","Reads JSON or JSONL in several shapes and turns each run into TrajectDB spans. It keeps the run's own step numbers."],
+["TrajectDB","Stores runs, traces and reviews. It finds errors, empty results and repeats with SQL, matches error-then-reply patterns, searches text and compares two runs."],
+["Rule checks","Ten causes that can be proved without AI, such as an invented ID or a repeated payment. They ignore errors that were retried successfully or reported openly."],
+["Investigator","An AI agent used only when the rules have no proof. Long runs are first surveyed section by section, then it reads the steps that matter."],
+["Proof check","Plain code. The quote must be in the named step, and the step must not have been fixed later. Three refusals end in not sure."],
+["Lessons","Diagnoses you approved. The three closest to the current goal are shown to the investigator."],
+["Web page","Shows the run as a line that breaks at the failed step, with the proof highlighted."],
+["Scoring","Compares results with labels, next to a simple baseline that blames the first error."]],it=>$("mapp").textContent=it[1]);
+let s=[],n=0;const draw=()=>{$("sh").textContent=`Step ${n+1} of ${s.length}: ${s[n][0]}`;$("st").textContent=s[n][1];$("prev").disabled=!n;$("next").disabled=n===s.length-1};
+$("prev").onclick=()=>{n--;draw()};$("next").onclick=()=>{n++;draw()};
+choose($("flowb"),[
+["Diagnose",[["Load","Every run in the file or folder goes into TrajectDB."],["Rules","All runs get the rule checks. Runs with no suspects become the good runs used for comparison."],["Investigate","Runs without solid proof go to the AI investigator."],["Verify","Its quote is checked against the step. A wrong quote goes back with the reason."],["Report","The verdict, proof, fix and differences from a good run are saved and shown."]]],
+["Review",[["Read","Open a failed run and look at the proof."],["Decide","Approve or reject it."],["Remember","The decision is stored in TrajectDB. Only approved ones are used later."]]],
+["Measure",[["Make runs","Create planted faults, and download the real failures."],["Score","Run the scorer on the practice set and look at the misses."],["Improve","Fix the biggest cause of misses and score again."],["Lock","Score the locked set once, before submission."]]]],it=>{s=it[1];n=0;draw()});
+const files=[["src/step14/load.py","Reads run files and builds spans"],["src/step14/db.py","Starts and queries TrajectDB"],["src/step14/checks.py","Rule checks and their word lists"],["src/step14/investigate.py","AI investigator, its tools and prompts"],["src/step14/verify.py","Proof check"],["src/step14/diagnose.py","Combines rules and investigator into one verdict; standard fixes"],["src/step14/compare.py","Finds a similar good run and compares"],["src/step14/memory.py","Reviews and lessons"],["src/step14/tracing.py","traceAI setup"],["src/step14/cli.py","Command line"],["src/step14/server.py","Local web server"],["src/step14/page.html","Web page"],["evals/make_runs.py","Makes healthy and faulty test runs"],["evals/fetch_who_and_when.py","Downloads the real failures"],["evals/score.py","Scores against labels and the baseline"],["evals/future_agi.py","Checks results with Agent Learning Kit"],["tests/test_step14.py","Tests"],["samples/runs.json","Eight synthetic runs for the demo"],["Modelfile","Local model settings"],[".env.example","Settings to copy into .env"]];
+const find=()=>{const q=$("q").value.toLowerCase(),hits=files.filter(f=>f.join(" ").toLowerCase().includes(q));$("ft").replaceChildren(...(hits.length?hits:[["No matches",""]]).map(f=>{const r=el("tr",""),c=el("td","");c.append(el("code",f[0]));r.append(c,el("td",f[1]));return r}))};$("q").oninput=find;find();
+</script></body></html>

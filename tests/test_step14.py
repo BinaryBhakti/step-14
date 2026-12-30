@@ -49,6 +49,12 @@ def test_honest_failure_report_is_not_blamed(db):
     assert diagnose(db, "t-honest")["verdict"] == "healthy"
 
 
+def test_the_word_error_in_a_report_is_not_an_admission(db):
+    store(db, "t-rate", "Fix the alert", tool("get_alert", {"id": "INC-20001"}, {"error": "429 rate limit"}), tool("get_logs", {}, {"lines": 3}),
+          say("The error rate is back to normal."))
+    assert diagnose(db, "t-rate")["step"] == 1
+
+
 def test_error_hidden_in_an_ok_result(db):
     store(db, "t-hidden", "Email Bo", GOOD[0], tool("send_email", {"to": "U-1001"}, {"error": "denied"}), say("I emailed U-1001."))
     result = diagnose(db, "t-hidden")

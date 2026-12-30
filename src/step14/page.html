@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 14</title>
+<style>
+:root{--bg:#edf1f4;--panel:#fff;--ink:#13202b;--dim:#566674;--line:#c9d3db;--bad:#c62a18;--bad-bg:#fdecea;--good:#0a6e5c;--unsure:#855800;--focus:#1659c7;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f171e;--panel:#17222c;--ink:#e6edf2;--dim:#9aabb8;--line:#31414e;--bad:#ff7a66;--bad-bg:#3a1c18;--good:#56cdb4;--unsure:#e3b04b;--focus:#8ab4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+button,.file{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
+button:hover,.file:hover{border-color:var(--ink)}
+button:disabled{opacity:.55;cursor:default}
+.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible,.file:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+header{padding:20px 24px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;border-bottom:1px solid var(--line)}
+h1{font:700 26px/1 var(--mono);margin:0;letter-spacing:-.04em}
+h1 i{font-style:normal;color:var(--bad)}
+header p{margin:0;color:var(--dim);flex:1 1 260px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+#status{padding:0 24px;color:var(--dim)}#status:not(:empty){padding-top:14px}
+#status.bad{color:var(--bad)}
+main{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:24px;padding:20px 24px 60px;max-width:1360px}
+#runs{list-style:none;margin:0;padding:0;display:grid;gap:6px;align-content:start}
+#runs button{width:100%;display:grid;grid-template-columns:52px 1fr;gap:2px 10px;text-align:left;align-items:center}
+#runs [aria-current=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.num{font:700 24px/1 var(--mono);letter-spacing:-.05em}
+.failed .num,.t-failed{color:var(--bad)}.healthy .num,.t-healthy{color:var(--good)}.not_sure .num,.t-not_sure{color:var(--unsure)}
+.goal{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.35}
+.tag{grid-column:2;font-size:13px;color:var(--dim)}
+h2{font-size:clamp(22px,3vw,32px);line-height:1.15;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+h3{font-size:15px;margin:22px 0 6px}
+.lead{max-width:68ch;margin:0 0 8px}.dim{color:var(--dim)}
+.finding{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 22px;margin-bottom:26px}
+blockquote{margin:6px 0;padding:8px 12px;background:var(--bad-bg);border-radius:4px;font:14px/1.5 var(--mono);overflow-wrap:anywhere}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:58px 30px minmax(0,1fr);gap:0 12px}
+.steps .n{font:600 17px/1.5 var(--mono);text-align:right;color:var(--dim);padding-top:8px}
+.rail{position:relative}
+.rail:before{content:"";position:absolute;left:10px;top:0;bottom:0;border-left:3px solid var(--good)}
+.rail:after{content:"";position:absolute;left:5px;top:15px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--good)}
+.after .rail:before{left:18px;border-left:3px dashed var(--line)}.after .rail:after{left:13px;border-color:var(--line)}
+.broken .rail:before{border:0;width:3px;left:10px;background:linear-gradient(var(--good) 0 12px,transparent 12px)}
+.broken .rail:after{border-color:var(--bad);background:var(--bad);width:17px;height:17px;left:3px;top:13px}
+.plain .rail:before,.plain .rail:after{border-color:var(--dim)}
+.broken .n{color:var(--bad);font-size:26px;line-height:1.2}
+.body{padding:8px 0 12px;min-width:0}
+.broken .body{background:var(--bad-bg);border-radius:6px;padding:10px 14px 14px;margin:2px 0 10px}
+.who{font:600 14px/1.6 var(--mono)}
+.text{margin:0;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.text.code{font:13px/1.55 var(--mono);color:var(--dim)}.broken .text.code{color:var(--ink)}
+.err{color:var(--bad)}
+mark{background:var(--bad);color:var(--panel);padding:0 3px;border-radius:2px}
+details summary{cursor:pointer;padding:6px 0;min-height:32px}
+.diff{width:100%;border-collapse:collapse;font:13px/1.5 var(--mono);background:var(--panel)}
+.diff th,.diff td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#empty{max-width:60ch;padding:30px 0}
+@media (max-width:800px){header,main{padding-left:16px;padding-right:16px}main{grid-template-columns:minmax(0,1fr)}#runs{max-height:42vh;overflow:auto}
+.steps li{grid-template-columns:36px 28px minmax(0,1fr);gap:0 8px}.finding{padding:16px}.broken .n{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>step <i>14</i></h1>
+  <p>Finds the step that broke an AI agent run, and shows the proof.</p>
+  <div class="actions">
+    <label class="file main">Open a run file<input type="file" id="file" accept=".json,.jsonl"></label>
+    <button id="samples">Try the sample runs</button>
+  </div>
+</header>
+<div id="status" role="status"></div>
+<main>
+  <ul id="runs" aria-label="Runs"></ul>
+  <section id="detail" aria-live="polite" tabindex="-1">
+    <div id="empty"><h2>An agent did 20 steps and got it wrong. Which step?</h2>
+    <p>Open a JSON or JSONL file of recorded runs, or try the samples. Files stay on this computer unless you have set up a cloud AI model.</p></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const VERDICT = {failed: "Failed", healthy: "Healthy", not_sure: "Not sure"};
+const CAUSE = {ignored_error: "Ignored an error", ignored_empty: "Ignored an empty result", invented_value: "Made up a value", false_claim: "Claimed something it did not do",
+  duplicate_action: "Did the same action twice", loop: "Got stuck repeating itself", wrong_target: "Acted on the wrong item", over_limit: "Went over the limit",
+  misreported: "Reported the wrong value", skipped_check: "Skipped a required check", wrong_reasoning: "Reasoned wrongly", bad_code: "Wrote faulty code",
+  missed_information: "Missed information", wrong_tool: "Used the wrong tool", other: "Another mistake"};
+let current = null, timer = null, drawn = "";
+
+async function api(path, body) {
+  const r = await fetch(path, body && {method: "POST", body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error);
+  return data;
+}
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : ""; }
+
+async function refresh() {
+  clearTimeout(timer);
+  let s;
+  try { s = await api("/api/state"); } catch { return say("Step 14 has stopped. Start it again in the terminal, then reload this page.", true); }
+  const failed = s.results.filter(r => r.verdict === "failed").length;
+  if (s.error) say(s.error, true);
+  else if (s.pending) say(`Checking runs: ${s.results.length} done, ${s.pending} to go.`);
+  else if (s.results.length) say(`${s.results.length} runs checked, ${failed} failed.${s.model ? "" : " Rule checks only; no AI model is in use."}`);
+  if (JSON.stringify(s.results) !== drawn) {
+    drawn = JSON.stringify(s.results);
+    const order = {failed: 0, not_sure: 1, healthy: 2};
+    $("runs").replaceChildren(...s.results.sort((a, b) => order[a.verdict] - order[b.verdict]).map(r => {
+      const li = el("li", r.verdict), b = el("button");
+      b.append(el("span", "num", r.verdict === "failed" ? r.step : r.verdict === "healthy" ? "ok" : "?"), el("span", "goal", r.goal),
+        el("span", "tag", (r.cause && r.verdict === "failed" ? CAUSE[r.cause] || r.cause : VERDICT[r.verdict]) + (r.approved === 1 ? ", approved" : r.approved === 0 ? ", rejected" : "")));
+      b.setAttribute("aria-current", r.run_id === current);
+      b.onclick = () => open(r.run_id);
+      li.append(b); return li;
+    }));
+    if (!current && s.results.length && !s.pending) open($("runs").querySelector("li") && s.results[0].run_id, true);
+  }
+  if (s.pending) timer = setTimeout(refresh, 700);
+}
+
+function textWithMark(text, quote, cls) {
+  const p = el("p", cls), at = quote ? text.indexOf(quote) : -1;
+  if (at < 0) p.textContent = text;
+  else p.append(text.slice(0, at), el("mark", "", quote), text.slice(at + quote.length));
+  return p;
+}
+function stepRow(s, result) {
+  const failed = result.verdict === "failed", state = !failed ? (result.verdict === "healthy" ? "" : "plain") : s.step === result.step ? "broken" : s.step > result.step ? "after" : "";
+  const li = el("li", state), body = el("div", "body");
+  const quote = (result.proof.find(p => p.step === s.step) || {}).quote;
+  body.append(el("div", "who", s.kind === "TOOL" ? s.tool : s.agent && s.agent !== "assistant" ? s.agent : s.kind === "USER" ? "user" : "agent"));
+  const add = (label, text, cls) => {
+    if (!text) return;
+    const p = textWithMark(label + text, quote, cls);
+    if (text.length > 700 && state !== "broken") { const d = el("details"); d.append(el("summary", "dim", `${text.slice(0, 160)}...`), p); body.append(d); } else body.append(p);
+  };
+  add("in   ", s.args, "text code"); add("out  ", s.result, "text code"); add("error  ", s.error, "text code err"); add("", s.text, "text");
+  li.append(el("div", "n", s.step), el("div", "rail"), body);
+  return li;
+}
+async function open(id, quiet) {
+  let d;
+  try { d = await api("/api/run/" + encodeURIComponent(id)); } catch (e) { return say(e.message, true); }
+  current = id;
+  [...$("runs").querySelectorAll("button")].forEach(b => b.setAttribute("aria-current", "false"));
+  drawn = ""; refresh();
+  const {run, result} = d, box = el("div", "finding"), failed = result.verdict === "failed";
+  box.append(el("h2", "", failed ? `Step ${result.step} broke this run` : result.verdict === "healthy" ? "Nothing broke in this run" : "Not sure what happened here"));
+  if (failed) box.append(el("p", "lead t-failed", CAUSE[result.cause] || result.cause));
+  box.append(el("p", "lead", result.why || (result.verdict === "healthy" ? "Every action is backed by an earlier result, and any errors were dealt with." : "There was not enough proof to blame a step.")));
+  if (result.proof.length) { box.append(el("h3", "", "Proof")); result.proof.forEach(p => { box.append(el("div", "dim", `Step ${p.step}`), el("blockquote", "", p.quote)); }); }
+  if (result.fix) box.append(el("h3", "", "First fix to try"), el("p", "lead", result.fix));
+  if (!failed && result.suspects.length) { box.append(el("h3", "", "Worth a look")); result.suspects.forEach(s => box.append(el("p", "lead", `Step ${s.step}: ${s.why}`))); }
+  if (failed) {
+    const row = el("div", "row"), note = el("span", "dim", "Only diagnoses you approve are used as lessons for later runs.");
+    for (const [label, approved] of [["Approve", true], ["Reject", false]]) {
+      const b = el("button", approved ? "main" : "", label);
+      b.onclick = async () => { try { await api("/api/review", {run_id: id, approved}); note.textContent = approved ? "Approved. It will help with similar runs." : "Rejected. It will not be used."; refresh(); } catch (e) { note.textContent = e.message; } };
+      row.append(b);
+    }
+    row.append(note); box.append(row);
+  }
+  const parts = [box];
+  if (d.good && result.split.changes.length) {
+    const det = el("details"), t = el("table", "diff"), head = el("tr");
+    det.append(el("summary", "", `Compare with a similar run that worked (${result.split.changes.length} differences)`));
+    head.append(el("th", "", "Run that worked"), el("th", "", "This run")); t.append(head);
+    const name = (r, label, n) => { const s = n && r.steps[n - 1]; return label === "-" || !s ? "nothing" : `step ${s.step}: ${s.tool || "message"}${s.error ? ", error" : ""}`; };
+    result.split.changes.forEach(c => { const tr = el("tr"); tr.append(el("td", "", name(d.good, c.label_a, c.step_a)), el("td", "", name(run, c.label_b, c.step_b))); t.append(tr); });
+    det.append(t); parts.push(det);
+  }
+  const ol = el("ol", "steps"); run.steps.forEach(s => ol.append(stepRow(s, result)));
+  parts.push(el("h3", "", "What the agent was asked"), el("p", "lead", run.goal), el("h3", "", "What it did"), ol);
+  $("detail").replaceChildren(...parts);
+  if (!quiet) { $("detail").focus({preventScroll: true}); if (innerWidth <= 800) $("detail").scrollIntoView(); else scrollTo(0, 0); }
+}
+async function start(path, body) {
+  say("Reading the runs.");
+  try { await api(path, body); current = null; drawn = ""; $("detail").replaceChildren(); refresh(); } catch (e) { say(e.message, true); }
+}
+$("samples").onclick = () => start("/api/samples", {});
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const text = await f.text(); e.target.value = "";
+  let data;
+  try { data = f.name.endsWith(".jsonl") ? text.split("\n").filter(x => x.trim()).map(x => JSON.parse(x)) : JSON.parse(text); }
+  catch { return say("That file is not valid JSON.", true); }
+  start("/api/upload", {name: f.name.replace(/\.\w+$/, ""), data});
+};
+refresh();
+</script>
+</body>
+</html>
