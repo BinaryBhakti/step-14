@@ -80,7 +80,9 @@ It does better on short runs (28 of 59) than on long ones (9 of 33). Every run i
 |---|---|---|
 | Blame the first error | 6 of 60 | 2 of 30 |
 | Step 14, rules only | 57 of 60 | 0 of 30 |
-| Step 14 with AI | 59 of 60 | 0 of 30 |
+| Step 14 with AI | 57 of 60 | 0 of 30 |
+
+The AI score moves a little between tries. An earlier try of a slightly older version found 59.
 
 **Read the second table with care.** We made these runs and the rules, so it flatters the tool. An early version raised 6 false alarms. We fixed that by telling the investigator that an optional check is not a failure, and by adding delivery details that our healthy refund runs lacked.
 
