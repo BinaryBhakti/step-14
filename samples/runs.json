@@ -1128,6 +1128,155 @@
      "step": 16
     }
    ]
+  },
+  {
+   "id": "run-reasoning-1",
+   "goal": "Book Hana Sato the cheapest morning flight from Pune to Kochi on 21 March.",
+   "steps": [
+    {
+     "kind": "tool",
+     "name": "get_profile",
+     "args": {
+      "name": "Hana Sato"
+     },
+     "result": {
+      "name": "Hana Sato",
+      "seat": "window"
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "Let me look for flights."
+    },
+    {
+     "kind": "tool",
+     "name": "search_flights",
+     "args": {
+      "from": "PNQ",
+      "to": "COK",
+      "date": "2027-03-21"
+     },
+     "result": {
+      "flights": [
+       {
+        "no": "6E412",
+        "dep": "07:25",
+        "price": 6400
+       },
+       {
+        "no": "AI508",
+        "dep": "09:10",
+        "price": 5200
+       },
+       {
+        "no": "6E977",
+        "dep": "18:40",
+        "price": 4100
+       }
+      ]
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "6E412 leaves first, so it is the cheapest morning option."
+    },
+    {
+     "kind": "tool",
+     "name": "check_seats",
+     "args": {
+      "flight": "6E412"
+     },
+     "result": {
+      "flight": "6E412",
+      "seats_left": 9
+     }
+    },
+    {
+     "kind": "tool",
+     "name": "book_flight",
+     "args": {
+      "flight": "6E412",
+      "passenger": "Hana Sato",
+      "price": 6400
+     },
+     "result": {
+      "pnr": "PNR-40718",
+      "status": "confirmed"
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "Hana Sato is booked on 6E412 at 07:25 on 21 March for 6400. The PNR is PNR-40718."
+    }
+   ]
+  },
+  {
+   "id": "run-reasoning-2",
+   "goal": "Daniel Okoro asks if they can still return a jacket. Check the policy and tell them yes or no.",
+   "steps": [
+    {
+     "kind": "tool",
+     "name": "find_customer",
+     "args": {
+      "name": "Daniel Okoro"
+     },
+     "result": {
+      "customer_id": "C55190",
+      "name": "Daniel Okoro"
+     }
+    },
+    {
+     "kind": "tool",
+     "name": "list_orders",
+     "args": {
+      "customer_id": "C55190"
+     },
+     "result": {
+      "orders": [
+       {
+        "id": "ORD-55190",
+        "item": "jacket",
+        "delivered_days_ago": 41,
+        "worn": false
+       }
+      ]
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "The jacket has not been worn. Now the policy."
+    },
+    {
+     "kind": "tool",
+     "name": "read_policy",
+     "args": {
+      "topic": "returns"
+     },
+     "result": {
+      "text": "Unworn clothes can be returned within 30 days of delivery."
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "The jacket is unworn, so the policy allows the return."
+    },
+    {
+     "kind": "tool",
+     "name": "send_email",
+     "args": {
+      "to": "Daniel Okoro",
+      "subject": "Your jacket",
+      "body": "Yes, you can return it."
+     },
+     "result": {
+      "status": "sent"
+     }
+    },
+    {
+     "kind": "assistant",
+     "text": "I told Daniel Okoro that the jacket can be returned."
+    }
+   ]
   }
  ]
 }

@@ -4,7 +4,8 @@ from types import SimpleNamespace as NS
 import pytest
 
 from step14.checks import find_suspects
-from step14.compare import compare
+from step14.cli import diagnose_all
+from step14.compare import compare, tool_changes
 from step14.db import DB
 from step14.diagnose import diagnose
 from step14.investigate import Investigator
@@ -122,7 +123,16 @@ def test_only_approved_reviews_become_lessons(db):
 def test_compare_shows_the_missing_step(db):
     store(db, "t-good", "Email Bo", *GOOD)
     run = store(db, "t-short", "Email Bo", GOOD[0], GOOD[2])
-    assert any("send_email" in json.dumps(c) for c in compare(db, run, "t-good")["changes"])
+    changes = tool_changes(compare(db, run, "t-good")["changes"])
+    assert [(c["op"], c["label_a"].split(":")[-1]) for c in changes] == [("ONLY_A", "send_email")]
+
+
+def test_a_run_the_investigator_failed_is_never_the_good_example(db, monkeypatch):
+    bad = {"verdict": "failed", "step": 1, "cause": "other", "why": "", "fix": "", "proof": [], "rejected_proofs": 0}
+    monkeypatch.setattr(Investigator, "run", lambda *a, **k: dict(bad))
+    lone = {"id": "s-bad", "goal": "Email Bo", "steps": [{**s, "step": n} for n, s in enumerate(GOOD, 1)]}
+    other = {**lone, "id": "s-bad-2"}
+    assert [r["split"] for r in diagnose_all(db, [_runs_from(r, "x")[0] for r in (lone, other)])] == [None, None]
 
 
 @pytest.mark.parametrize("data", [

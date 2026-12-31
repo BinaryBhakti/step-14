@@ -16,7 +16,7 @@ MODEL = os.environ.get("STEP14_MODEL", "step14-qwen3")
 MAX_TURNS = 8
 SMALL = MODEL == "step14-qwen3"  # the local default: short context, no thinking
 # Characters. Shorter runs are given in full, longer ones are surveyed in sections and explored through tools.
-WHOLE_RUN = int(os.environ.get("STEP14_WHOLE_RUN", 24_000 if SMALL else 240_000))
+WHOLE_RUN = int(os.environ.get("STEP14_WHOLE_RUN", 24_000 if SMALL else 60_000))
 LIMITS = {"temperature": 0, "max_tokens": 1500, "reasoning_effort": "none"} if SMALL else {"max_tokens": 8000}
 CAUSES = ["ignored_error", "ignored_empty", "invented_value", "false_claim", "duplicate_action", "loop", "wrong_target", "over_limit",
           "misreported", "skipped_check", "wrong_reasoning", "bad_code", "missed_information", "wrong_tool", "other"]
@@ -63,7 +63,7 @@ TOOLS = [
          quote={"type": "string", "description": "Short exact text copied from that step."},
          fix={"type": "string", "description": "The first change you would make to the agent."}),
 ]
-COMPARE = tool("compare_with_good_run", "Show how this run differs from a similar run that worked.")
+COMPARE = tool("compare_with_good_run", "Show how this run differs from a similar run in which the rule checks found no fault.")
 
 
 def outline(run, width=160):
@@ -127,7 +127,12 @@ class Investigator:
             parts.append("This run is known to have ended with a wrong result. Do not answer healthy. Name the most likely step.")
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "\n\n".join(parts)}]
         tools = TOOLS + ([COMPARE] if good_id else [])
-        rejected, last_guess = 0, None
+        rejected, last_guess, log = 0, None, []
+        log.append(f"Read all {len(run['steps'])} steps{', one section at a time' if notes else ''}.")
+        if suspects:
+            log.append(f"Started from {len(suspects[:6])} lead{'s' if len(suspects) > 1 else ''} from the rule checks.")
+        if lessons:
+            log.append(f"Used {len(lessons)} lesson{'s' if len(lessons) > 1 else ''} that a person approved.")
         turns = 5 if notes else MAX_TURNS  # a surveyed run has already been read once
         for turn in range(turns):
             if turn == turns - 2:  # stop reading and decide
@@ -145,13 +150,15 @@ class Investigator:
                         args = json.loads(inner)  # some models wrap the answer in one extra field
                     if call.function.name == "submit_diagnosis":
                         problem = self._problem(run, args, assume_failed)
+                        log.append(_did(call.function.name, args) + (f" Refused: {problem}" if problem else ""))
                         if problem is None:
-                            return self._result(args, rejected, proven=args["verdict"] == "failed")
+                            return {**self._result(args, rejected, proven=args["verdict"] == "failed"), "log": log}
                         rejected += 1
                         last_guess = args
                         answer = f"REJECTED: {problem}"
                     else:
                         answer = self.use(run, good_id, call.function.name, args)
+                        log.append(_did(call.function.name, args))
                 except (KeyError, TypeError, ValueError) as error:
                     answer = f"That call was not valid: {error}"
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": answer[:10000]})
@@ -159,7 +166,7 @@ class Investigator:
                 break
         # Out of tries. Without proof there is no accusation, only a lead worth reading.
         guess = last_guess or {}
-        return {**self._result(guess, rejected, proven=False), "verdict": "not_sure"}
+        return {**self._result(guess, rejected, proven=False), "verdict": "not_sure", "log": log}
 
     def _ask(self, messages, **more):
         return self.client.chat.completions.create(model=MODEL, messages=messages, **LIMITS, **more).choices[0].message
@@ -195,6 +202,17 @@ class Investigator:
         return {"verdict": args.get("verdict", "not_sure"), "step": int(args["step"]) if blamed else None,
                 "cause": args.get("cause") if blamed else None, "why": args.get("why", ""), "fix": args.get("fix", "") if blamed else "",
                 "proof": [{"step": int(args["step"]), "quote": args["quote"]}] if blamed and proven else [], "rejected_proofs": rejected}
+
+
+def _did(name, args):
+    """One line for the report: what the investigator did."""
+    if name == "read_steps":
+        return f"Went back to steps {args['first']} to {args['last']}."
+    if name == "search":
+        return f"Searched the run for \"{args['text']}\"."
+    if name == "compare_with_good_run":
+        return "Compared it with a similar run."
+    return f"Blamed step {args['step']}." if args["verdict"] == "failed" else f"Answered {args['verdict'].replace('_', ' ')}."
 
 
 def _clip(text, room):

@@ -46,7 +46,7 @@ class App:
     def detail(self, run_id):
         result = self.results[run_id]
         good = result["split"] and self.db.run(result["split"]["good_run"])
-        return {"run": self.db.run(run_id), "result": result, "good": good}
+        return {"run": self.db.run(run_id), "result": result, "good": good, "model": self.use_model}
 
 
 def serve(db, port, use_model):
@@ -71,6 +71,8 @@ def serve(db, port, use_model):
         def do_GET(self):
             if not self._local():
                 return self._send({"error": "Not allowed"}, status=403)
+            if self.path == "/favicon.ico":
+                return self._send(b"", "image/x-icon", 204)
             if self.path == "/":
                 return self._send(PAGE.read_bytes(), "text/html")
             if self.path == "/api/state":

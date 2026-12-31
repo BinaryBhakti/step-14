@@ -56,7 +56,9 @@ blockquote{margin:6px 0;padding:8px 12px;background:var(--bad-bg);border-radius:
 mark{background:var(--bad);color:var(--panel);padding:0 3px;border-radius:2px}
 details summary{cursor:pointer;padding:6px 0;min-height:32px}
 .diff{width:100%;border-collapse:collapse;font:13px/1.5 var(--mono);background:var(--panel)}
+.diff .first td{font-weight:700}
 .diff th,.diff td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.log{margin:0;padding-left:22px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
 #empty{max-width:60ch;padding:30px 0}
 @media (max-width:800px){header,main,#status{padding-left:16px;padding-right:16px}main{grid-template-columns:minmax(0,1fr)}#runs{max-height:42vh;overflow:auto}
@@ -83,7 +85,7 @@ details summary{cursor:pointer;padding:6px 0;min-height:32px}
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const VERDICT = {failed: "Failed", healthy: "Healthy", not_sure: "Not sure"};
+const VERDICT = {failed: "Failed", healthy: "Nothing found", not_sure: "Not sure"};
 const CAUSE = {ignored_error: "Ignored an error", ignored_empty: "Ignored an empty result", invented_value: "Made up a value", false_claim: "Claimed something it did not do",
   duplicate_action: "Did the same action twice", loop: "Got stuck repeating itself", wrong_target: "Acted on the wrong item", over_limit: "Went over the limit",
   misreported: "Reported the wrong value", skipped_check: "Skipped a required check", wrong_reasoning: "Reasoned wrongly", bad_code: "Wrote faulty code",
@@ -149,12 +151,17 @@ async function open(id, quiet) {
   [...$("runs").querySelectorAll("button")].forEach(b => b.setAttribute("aria-current", "false"));
   drawn = ""; refresh();
   const {run, result} = d, box = el("div", "finding"), failed = result.verdict === "failed";
-  box.append(el("h2", "", failed ? `Step ${result.step} broke this run` : result.verdict === "healthy" ? "Nothing broke in this run" : "Not sure what happened here"));
+  box.append(el("h2", "", failed ? `Step ${result.step} broke this run` : result.verdict === "healthy" ? (d.model ? "Nothing broke in this run" : "The rule checks found nothing wrong") : "Not sure what happened here"));
   if (failed) box.append(el("p", "lead t-failed", CAUSE[result.cause] || result.cause));
-  box.append(el("p", "lead", result.why || (result.verdict === "healthy" ? "Every action is backed by an earlier result, and any errors were dealt with." : "There was not enough proof to blame a step.")));
+  box.append(el("p", "lead", result.why || (result.verdict === "healthy" ? "Reasoning mistakes leave no error behind. To check for those, start Step 14 with an AI model." : "There was not enough proof to blame a step.")));
   if (result.proof.length) { box.append(el("h3", "", "Proof")); result.proof.forEach(p => { box.append(el("div", "dim", `Step ${p.step}`), el("blockquote", "", p.quote)); }); }
   if (result.fix) box.append(el("h3", "", "First fix to try"), el("p", "lead", result.fix));
   if (!failed && result.suspects.length) { box.append(el("h3", "", "Worth a look")); result.suspects.forEach(s => box.append(el("p", "lead", `Step ${s.step}: ${s.why}`))); }
+  if (result.found_by === "investigator") {
+    box.append(el("h3", "", "How the AI investigator got there"));
+    const ol = el("ol", "log"); (result.log || []).forEach(x => ol.append(el("li", "", x))); box.append(ol);
+    if (result.proof.length) box.append(el("p", "dim", "Code then checked that the quote above is really in that step."));
+  } else if (failed) box.append(el("p", "dim", "Found by the rule checks, without AI."));
   if (failed) {
     const row = el("div", "row"), note = el("span", "dim", "Only diagnoses you approve are used as lessons for later runs.");
     for (const [label, approved] of [["Approve", true], ["Reject", false]]) {
@@ -167,11 +174,11 @@ async function open(id, quiet) {
   const parts = [box];
   if (d.good && result.split.changes.length) {
     const det = el("details"), t = el("table", "diff"), head = el("tr");
-    det.append(el("summary", "", `Compare with a similar run that worked (${result.split.changes.length} differences)`));
+    det.append(el("summary", "", `Where it split from a similar run that worked (${result.split.changes.length} difference${result.split.changes.length > 1 ? "s" : ""} in tool calls)`));
     head.append(el("th", "", "Run that worked"), el("th", "", "This run")); t.append(head);
-    const name = (r, label, n) => { const s = n && r.steps[n - 1]; return label === "-" || !s ? "nothing" : `step ${s.step}: ${s.tool || "message"}${s.error ? ", error" : ""}`; };
-    result.split.changes.forEach(c => { const tr = el("tr"); tr.append(el("td", "", name(d.good, c.label_a, c.step_a)), el("td", "", name(run, c.label_b, c.step_b))); t.append(tr); });
-    det.append(t); parts.push(det);
+    const name = (r, label, n) => { const s = n && r.steps[n - 1]; return label === "-" || !s ? "not run" : `step ${s.step}: ${s.tool || "message"}${s.error ? ", error" : ""}`; };
+    result.split.changes.forEach(c => { const tr = el("tr"); if (c === result.split.changes[0]) tr.className = "first"; tr.append(el("td", "", name(d.good, c.label_a, c.step_a)), el("td", "", name(run, c.label_b, c.step_b))); t.append(tr); });
+    det.open = true; det.append(el("p", "dim", "The first difference is in bold."), t); parts.push(det);
   }
   const ol = el("ol", "steps"); run.steps.forEach(s => ol.append(stepRow(s, result)));
   parts.push(el("h3", "", "What the agent was asked"), el("p", "lead", run.goal), el("h3", "", "What it did"), ol);

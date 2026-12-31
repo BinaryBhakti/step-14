@@ -10,7 +10,7 @@ from .load import load_runs
 
 def diagnose_all(db, runs, use_model=True, assume_failed=False, on_result=lambda r: None):
     """Rules first on every run, so the healthy ones can serve as comparisons, then the investigator."""
-    from .compare import compare, nearest_good_run
+    from .compare import compare, nearest_good_run, tool_changes
     from .memory import Memory
     db.ingest(runs)
     ids = [r["run_id"] for r in runs]
@@ -26,14 +26,16 @@ def diagnose_all(db, runs, use_model=True, assume_failed=False, on_result=lambda
         if investigator and result["verdict"] != "failed":
             result = diagnose(db, run_id, investigator, memory, good_ids, assume_failed)
         result["split"] = None
-        if result["verdict"] == "failed":
-            run = db.run(run_id)
-            good = nearest_good_run(db, run, good_ids)
-            if good:
-                changes = compare(db, run, good)["changes"]
-                result["split"] = {"good_run": good, "changes": [c for c in changes if c["op"] != "SAME"]}
         results.append(result)
         on_result(result)
+    # Compare last: only now is it known which runs really worked.
+    good_ids = [r["run_id"] for r in results if r["verdict"] == "healthy"]
+    for result in results:
+        if result["verdict"] == "failed":
+            run = db.run(result["run_id"])
+            good = nearest_good_run(db, run, good_ids)
+            if good:
+                result["split"] = {"good_run": good, "changes": tool_changes(compare(db, run, good)["changes"])}
     return results
 
 
@@ -74,6 +76,8 @@ def main():
     args.out.write_text(json.dumps(results, indent=1, ensure_ascii=False))
     counts = {v: sum(r["verdict"] == v for r in results) for v in ("failed", "healthy", "not_sure")}
     print(f"\n{len(results)} runs: {counts['failed']} failed, {counts['healthy']} healthy, {counts['not_sure']} not sure. Saved to {args.out}")
+    if args.no_model:
+        print("Rule checks only: \"healthy\" means the rules found nothing. Reasoning mistakes need an AI model.")
 
 
 if __name__ == "__main__":

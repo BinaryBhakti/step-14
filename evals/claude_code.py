@@ -8,6 +8,10 @@ import subprocess
 import tempfile
 from types import SimpleNamespace as NS
 
+from opentelemetry import trace
+
+tracer = trace.get_tracer("step14")
+
 
 class ClaudeCode:
     def __init__(self, model):
@@ -15,6 +19,15 @@ class ClaudeCode:
         self.chat = NS(completions=self)
 
     def create(self, messages, tools=None, **_):
+        # traceAI records calls made through the OpenAI library. These are not, so record them in the same form.
+        with tracer.start_as_current_span("ChatCompletion", attributes={"fi.span.kind": "LLM", "llm.model_name": self.model}) as span:
+            reply = self._create(messages, tools)
+            said = reply.choices[0].message
+            span.set_attribute("input.value", messages[-1].get("content") or "")
+            span.set_attribute("output.value", f"{said.tool_calls[0].function.name}({said.tool_calls[0].function.arguments})" if said.tool_calls else said.content)
+            return reply
+
+    def _create(self, messages, tools):
         system = messages[0]["content"]
         command = ["claude", "-p", "--safe-mode", "--strict-mcp-config", "--tools", "", "--no-session-persistence",
                    "--model", self.model, "--output-format", "json"]
