@@ -10,7 +10,7 @@ from pathlib import Path
 
 PROJECT = "step14"
 KINDS = {"tool_call": "TOOL", "tool_result": "TOOL", "function": "TOOL", "execute_tool": "TOOL", "assistant": "LLM", "message": "LLM",
-         "ai": "LLM", "chat": "LLM", "text_completion": "LLM", "generate_content": "LLM", "invoke_agent": "AGENT", "create_agent": "AGENT",
+         "ai": "LLM", "model": "LLM", "chat": "LLM", "text_completion": "LLM", "generate_content": "LLM", "invoke_agent": "AGENT", "create_agent": "AGENT",
          "claim": "LLM", "thought": "LLM", "final": "LLM", "user": "USER", "human": "USER"}
 
 
@@ -79,16 +79,21 @@ def _is_wrapper(span, parents):
 
 def _step(item, position):
     """One recorded step, whatever its field names, as a flat dict."""
+    if isinstance(item.get("action"), dict):  # Omega: {"action": {...}, "outcome": {...}}
+        action, outcome = item["action"], item.get("outcome") or {}
+        item = {"index": item.get("stepIndex"), "kind": "model" if action.get("kind") == "model" else "tool", "name": action.get("name"), "error": outcome.get("error"),
+                "args": _first(action, "args", "argsPreview"), "output": _first(outcome, "output", "outputPreview"),
+                "status": "ERROR" if outcome.get("ok") is False else "OK"}
     attrs = item.get("attributes") or {}
     both = {**attrs, **{k: v for k, v in item.items() if v not in (None, "")}}
-    kind = str(_first(attrs, *SPAN_KIND) or _first(item, "kind", "type", "role") or "LLM").lower()
+    kind = str(_first(attrs, *SPAN_KIND) or _first(item, "kind", "type", "role") or "").lower()
     tool = _first(item, "tool_name", "tool", "action") or _first(attrs, "tool.name", "gen_ai.tool.name")
-    kind = "TOOL" if tool or kind == "tool" else KINDS.get(kind, kind.upper())
+    kind = "TOOL" if (tool and kind not in ("llm", "model")) or kind == "tool" else KINDS.get(kind, kind.upper() or "LLM")
     if kind == "TOOL":
         tool = tool or _first(item, "name") or "tool"
-    error = _text(_first(item, "error", "error_message", "status_message") or attrs.get("error"))
+    error = _text(_first(item, "error", "error_message", "status_message") or _first(attrs, "error", "omega.error"))
     status = str(item.get("status") or ("ERROR" if error else "OK")).upper()
-    index = _first(item, "step_index", "index", "step")
+    index = _first(both, "step_index", "index", "step", "omega.step_index")
     return {
         "step": int(index) if index is not None else position,
         "kind": kind,
@@ -182,7 +187,7 @@ def _runs_from(data, name):
             if isinstance(data.get(key), list):
                 return _runs_from(data[key], name)
         goal = _first(data, "goal", "task", "question", "input")
-        run_id = _first(data, "run_id", "id", "trace_id") or name
+        run_id = _first(data, "run_id", "id", "trace_id", "trajectoryId") or name
         for key in STEP_LISTS:
             if isinstance(data.get(key), list):
                 return [_run(run_id, goal, _merge_tool_pairs(data[key]))]

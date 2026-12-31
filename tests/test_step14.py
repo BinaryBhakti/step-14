@@ -142,11 +142,20 @@ def test_compare_shows_the_missing_step(db):
     {"messages": [{"role": "user", "content": "Email Bo"},  # OpenAI Responses
                   {"type": "function_call", "call_id": "c", "name": "send_email", "arguments": "{}"},
                   {"type": "function_call_output", "call_id": "c", "output": "denied"}]},
+    {"task": "Email Bo", "trajectory": [{"thought": "I will email."}, {"action": "send_email", "action_input": {}, "observation": "denied"}]},
 ])
 def test_formats_load_to_the_same_steps(data):
     run = _runs_from(data, "x")[0]
     last = run["steps"][-1]
     assert run["goal"] == "Email Bo" and (last["step"], last["tool"], last["result"]) == (2, "send_email", "denied")
+
+
+def test_omega_trajectory():
+    run = _runs_from({"trajectoryId": "t", "steps": [
+        {"stepIndex": 0, "action": {"kind": "model", "name": "plan"}, "outcome": {"ok": True, "outputPreview": "I will charge it."}},
+        {"stepIndex": 1, "action": {"kind": "tool", "name": "charge_invoice", "argsPreview": {"cents": -500}}, "outcome": {"ok": False, "error": "negative amount"}}]}, "x")[0]
+    assert run["run_id"] == "t" and [(s["step"], s["kind"], s["tool"], s["args"], s["text"], s["status"], s["error"]) for s in run["steps"]] == [
+        (0, "LLM", "", "", "I will charge it.", "OK", ""), (1, "TOOL", "charge_invoice", '{"cents": -500}', "", "ERROR", "negative amount")]
 
 
 @pytest.mark.parametrize("tool_attrs", [

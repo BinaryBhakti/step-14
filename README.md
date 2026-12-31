@@ -38,7 +38,7 @@ uv run step14 diagnose samples
 
 ## Give it your runs
 
-`step14 diagnose` takes a JSON or JSONL file, or a folder of them, and writes `results/diagnosis.json`. It reads OpenTelemetry traces (including traceAI's), TrajectDB spans, simple step lists, and chat histories in the OpenAI, Anthropic and LangChain styles. In a folder, files that are not agent runs are skipped with a message. The smallest useful run:
+`step14 diagnose` takes a JSON or JSONL file, or a folder of them, and writes `results/diagnosis.json`. It reads OpenTelemetry traces (including traceAI's), TrajectDB spans, Omega trajectories, simple step lists, and chat histories in the OpenAI, Anthropic and LangChain styles. In a folder, files that are not agent runs are skipped with a message. The smallest useful run:
 
 ```json
 {"id": "run-1", "goal": "Email Bo", "steps": [
