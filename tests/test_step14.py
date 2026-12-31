@@ -1,7 +1,11 @@
 import json
+import os
+import tempfile
 from types import SimpleNamespace as NS
 
 import pytest
+
+os.environ.setdefault("STEP14_DATA", tempfile.mkdtemp())  # keep test reviews out of the real lessons
 
 from step14.checks import find_suspects
 from step14.cli import diagnose_all

@@ -7,6 +7,8 @@ Track: Best use of TrajectDB. Problem statement: Engineering at enterprise scale
 
 ![Step 14 names the step that broke a run, quotes the proof and shows how it was found](docs/page.png)
 
+**[Watch the two-minute demo](https://github.com/BinaryBhakti/step-14/releases/download/v1.0/step-14-demo.mp4)**
+
 ## The problem
 
 A failed agent often still ends with "Done". To find what went wrong, someone reads the whole log, step by step. Researchers describe the same problem:
@@ -32,7 +34,7 @@ uv run step14 serve --no-model              # the web page, at http://127.0.0.1:
 
 Step 14 starts its own local TrajectDB on port 14318. Tested on a Mac; it has not been tried on Linux or Windows.
 
-Rule checks cannot see reasoning mistakes, so they pass two of the 13 samples that did fail. The AI investigator catches both.
+Rule checks cannot see reasoning mistakes, so they pass two of the 12 samples that did fail. The AI investigator catches both.
 
 **With Docker instead of Homebrew**, start TrajectDB yourself and tell Step 14 where it is:
 
@@ -94,7 +96,9 @@ The final test, run once on 31 December 2026, on runs Step 14 had never been tri
 | Always blame step 1 | 22 of 92 (24%) |
 | **Step 14 with AI** | **36 of 92 (39%)** |
 
-It does better on short runs (30 of 67) than on long ones (6 of 25). Every run in this set failed, and the scorer tells Step 14 so, so this says nothing about false alarms.
+**Long runs are unsolved.** It found the step in 33 of 70 runs with up to 10 steps, 3 of 5 with 11 to 24 steps, and none of the 17 with 25 or more. On the practice runs that last group was 3 of 21.
+
+Every run in this set failed, and the scorer tells Step 14 so, so this says nothing about false alarms.
 
 **Planted faults.** 60 runs with one planted fault and 30 healthy ones:
 
@@ -126,14 +130,20 @@ Add `--model` to use your configured AI service. We scored with `--claude-code h
 
 **One thing they helped fix:** following the investigator's calls on an outage run showed it blaming the right step and being refused three times. Our own check read "a 25% error rate" in the final message as the agent admitting failure. Fixing it raised the practice score from 54 to 57 of 60.
 
+Here is one full investigation and the Agent Learning Kit scores, both recorded locally ([page](docs/trace-and-evals.html), [raw trace](docs/trace.json)):
+
+![The trace of one investigation, call by call, and the Agent Learning Kit scores](docs/trace-and-evals.png)
+
 ## Limits
 
-- It is weak on long runs whose mistakes leave no error. On the 21 practice runs with 25 or more steps, it found the exact step in 3. It tends to blame the late step where the agent guessed, while people blamed the early step that missed the information.
+- It is weak on long runs whose mistakes leave no error. In the final test it found the exact step in none of the 17 real failures with 25 or more steps. It tends to blame the late step where the agent guessed, while people blamed the early step that missed the information.
 - It names one step, the earliest one it can prove. Runs with several unrelated faults show only the first.
 - The rules understand English tool names and messages. When a name is unfamiliar they raise a lead for the AI investigator, not an accusation, so `--no-model` finds less on such runs. With every tool renamed and every ID changed, Step 14 with AI found the exact step in 47 of the 60 planted faults, with 0 false alarms on 30 healthy runs.
 - The page has no login and listens only on your own computer.
 - With a cloud model, the text of your runs is sent to that provider.
 
 ## Fair play
+
+In the demo video, every screen is a real recording with the waits cut out. The voice is computer-made (Kokoro, open source). The real failure it shows is a practice run, picked because Step 14 gets it right every time; the Results section shows how often it does not.
 
 All code here was written for this hackathon from 30 December 2026. Nothing was built before 15 December. It was built with Claude Code, an AI coding assistant. Sample and planted runs are synthetic and all names in them are invented. Who&When is downloaded by a script, not included; its repository is MIT-licensed. Its correct answers are removed before Step 14 sees the runs.
