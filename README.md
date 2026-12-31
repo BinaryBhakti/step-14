@@ -5,7 +5,17 @@ Your AI agent did 20 steps and got it wrong. **Step 14 finds the step that broke
 Built for [Future AGI Hacks](https://spaces.geekroom.co.in/hackathons/future-agi-hacks).
 Track: Best use of TrajectDB. Problem statement: Engineering at enterprise scale.
 
-> **Work in progress.** Results below are on practice runs. The locked runs are scored once, before submission.
+![Step 14 names the step that broke a run, quotes the proof and shows how it was found](docs/page.png)
+
+## The problem
+
+A failed agent often still ends with "Done". To find what went wrong, someone reads the whole log, step by step. Researchers describe the same problem:
+
+- The Who&When paper calls finding the agent and step responsible for a failure "underexplored and labor-intensive". The best method it tested found the exact step 14.2% of the time ([paper](https://arxiv.org/abs/2505.00212)).
+- The TRAIL paper says today's methods rely on people reading long traces, which does not scale ([paper](https://arxiv.org/abs/2505.08638)).
+- The AgentRx paper built an automatic tool for the same job, to reduce its human cost ([paper](https://arxiv.org/abs/2602.02475)).
+
+Step 14 is for developers who run agents in numbers: give it a folder of runs, and read only the steps that matter.
 
 ## Run it
 
@@ -20,7 +30,19 @@ uv run step14 diagnose samples --no-model   # rule checks, no AI model or key ne
 uv run step14 serve --no-model              # the web page, at http://127.0.0.1:8014
 ```
 
-Step 14 starts its own local TrajectDB on port 14318. To use one you already run, set `TRAJECTDB_URL`.
+Step 14 starts its own local TrajectDB on port 14318. Tested on a Mac; it has not been tried on Linux or Windows.
+
+Rule checks cannot see reasoning mistakes, so they pass two of the 13 samples that did fail. The AI investigator catches both.
+
+**With Docker instead of Homebrew**, start TrajectDB yourself and tell Step 14 where it is:
+
+```bash
+docker run -d --rm --name trajectdb -p 127.0.0.1:4318:4318 ghcr.io/future-agi/trajectdb:v1.12.0 \
+  serve --data /data --bind 0.0.0.0:4318 --allow-insecure-bind
+export TRAJECTDB_URL=http://127.0.0.1:4318
+```
+
+This keeps data only until the container stops. Tested with TrajectDB 1.12.0 (Docker) and 1.13.2 (Homebrew).
 
 **With the AI investigator**, use any OpenAI-compatible service:
 
@@ -52,7 +74,7 @@ If you already know every run failed, add `--assume-failed`.
 
 1. **Load.** Runs go into TrajectDB. Every later stage reads them from there.
 2. **Check.** SQL and trajectory queries find errors, empty results and repeated calls. Rules then drop the ones the run recovered from, and look for invented IDs, broken limits, skipped checks and claims with no action behind them.
-3. **Investigate.** If the rules find no solid proof, an AI agent reads the run with read-only tools: read steps, search, and compare with a similar run that worked (`DIFF TRAJECTORIES`).
+3. **Investigate.** If the rules find no solid proof, an AI agent takes over. It reads a run whole when it fits. A longer one it first reads section by section, then goes back to the steps that matter. Its tools are read-only: read steps, search, and compare with a similar run (`DIFF TRAJECTORIES`). The page lists what it did.
 4. **Verify.** Plain code checks that the agent's quote really is in the step it blames.
 5. **Learn.** You approve or reject each diagnosis. Only approved ones are used as lessons later.
 
@@ -62,29 +84,31 @@ The AI model never has the last word. It must quote the step it blames, and code
 
 ## Results
 
-All on practice runs, 31 December 2026. The model was Claude Haiku 5.5.
+The final test, run once on 31 December 2026, on runs Step 14 had never been tried on. The tool was not changed afterwards. The model was Claude Haiku 5.5.
 
 **Real failures.** 92 failed runs from [Who&When](https://github.com/mingyin1/Agents_Failure_Attribution), where people marked the step at fault:
 
 | | Exact step found |
 |---|---|
 | Blame the first error | 0 of 92 |
-| Always blame step 1 | 13 of 92 |
-| Step 14 with AI | 37 of 92 (40%) |
+| Always blame step 1 | 22 of 92 (24%) |
+| **Step 14 with AI** | **36 of 92 (39%)** |
 
-It does better on short runs (28 of 59) than on long ones (9 of 33). Every run in this set failed, so it says nothing about false alarms. The scorer tells Step 14 that the runs failed.
+It does better on short runs (30 of 67) than on long ones (6 of 25). Every run in this set failed, and the scorer tells Step 14 so, so this says nothing about false alarms.
 
 **Planted faults.** 60 runs with one planted fault and 30 healthy ones:
 
-| | Exact step found | False alarms |
-|---|---|---|
-| Blame the first error | 6 of 60 | 2 of 30 |
-| Step 14, rules only | 57 of 60 | 0 of 30 |
-| Step 14 with AI | 57 of 60 | 0 of 30 |
+| | Failures caught | Exact step found | False alarms |
+|---|---|---|---|
+| Blame the first error | 6 of 60 | 6 of 60 | 4 of 30 |
+| Step 14, rules only | 43 of 60 | 43 of 60 | 0 of 30 |
+| **Step 14 with AI** | **60 of 60** | **52 of 60** | **0 of 30** |
 
-The AI score moves a little between tries. An earlier try of a slightly older version found 59.
+**Read the second table with care.** We made these runs, so it flatters the tool. The final test used different jobs, tools and wording from the practice runs.
 
-**Read the second table with care.** We made these runs and the rules, so it flatters the tool. An early version raised 6 false alarms. We fixed that by telling the investigator that an optional check is not a failure, and by adding delivery details that our healthy refund runs lacked.
+On the practice runs used to build it, the same version found 35 of 92 real failures, and 57 of 60 planted ones with 0 false alarms. An early version raised 6 false alarms. We fixed that by telling the investigator that an optional check is not a failure, and by adding delivery details that our healthy refund runs lacked.
+
+Agent Learning Kit confirmed that all 169 quotes given as proof in the final test really are in the steps they name.
 
 ```bash
 uv run python evals/make_runs.py && uv run python evals/fetch_who_and_when.py
