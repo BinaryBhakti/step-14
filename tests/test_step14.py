@@ -133,8 +133,34 @@ def test_compare_shows_the_missing_step(db):
                {"type": "tool_result", "name": "send_email", "result": "denied"}]},
     [{"trace_id": "x", "span_id": "2", "step_index": 2, "kind": "TOOL", "tool_name": "send_email", "tool_args": "{}", "tool_result": "denied"},
      {"trace_id": "x", "span_id": "1", "step_index": 1, "kind": "USER", "input_text": "Email Bo"}],
+    {"messages": [{"role": "user", "content": "Email Bo"},  # Anthropic
+                  {"role": "assistant", "content": [{"type": "tool_use", "id": "c", "name": "send_email", "input": {}}]},
+                  {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c", "content": [{"type": "text", "text": "denied"}]}]}]},
+    {"messages": [{"type": "human", "content": "Email Bo"},  # LangChain
+                  {"type": "ai", "content": "", "tool_calls": [{"id": "c", "name": "send_email", "args": {}}]},
+                  {"type": "tool", "tool_call_id": "c", "content": "denied"}]},
+    {"messages": [{"role": "user", "content": "Email Bo"},  # OpenAI Responses
+                  {"type": "function_call", "call_id": "c", "name": "send_email", "arguments": "{}"},
+                  {"type": "function_call_output", "call_id": "c", "output": "denied"}]},
 ])
 def test_formats_load_to_the_same_steps(data):
     run = _runs_from(data, "x")[0]
     last = run["steps"][-1]
     assert run["goal"] == "Email Bo" and (last["step"], last["tool"], last["result"]) == (2, "send_email", "denied")
+
+
+@pytest.mark.parametrize("tool_attrs", [
+    {"fi.span.kind": "TOOL", "tool.name": "send_email", "output.value": "denied"},
+    {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "send_email", "gen_ai.tool.call.result": "denied"},
+])
+def test_opentelemetry_export(tool_attrs):
+    def span(n, attrs, **more):
+        return {"traceId": "t", "spanId": str(n), "startTimeUnixNano": str(n), "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in attrs.items()], **more}
+    spans = [span(1, {"fi.span.kind": "AGENT", "input.value": "Email Bo"}), span(2, tool_attrs, parentSpanId="1", status={"code": 2, "message": "denied"})]
+    run = _runs_from({"resourceSpans": [{"scopeSpans": [{"spans": spans}]}]}, "x")[0]
+    assert run["goal"] == "Email Bo" and [(s["step"], s["tool"], s["result"], s["status"]) for s in run["steps"]] == [(1, "send_email", "denied", "ERROR")]
+
+
+def test_unfamiliar_tool_names_raise_a_lead_not_an_accusation(db):
+    run = store(db, "t-names", "Tell Bo the news by email", tool("mailer.dispatch", {"to": "Bo"}, {"state": "ok"}), say("I emailed Bo."))
+    assert not [s for s in find_suspects(db, run) if s["strong"]]

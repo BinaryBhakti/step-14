@@ -10,6 +10,7 @@ from .db import quote
 from .load import trace_id_for
 
 ERROR_BODY = re.compile(r'^\s*(\{\s*"(error|errors|exception)"\s*:\s*(?!null|false|""|\[\]|\{\})|(error|exception|traceback)\b)', re.I)
+ERROR_TEXT = re.compile(r"\b(timed out|service unavailable|(permission|access) denied|unauthori[sz]ed|forbidden|rate limit|internal server error|connection (reset|refused))\b", re.I)
 EMPTY_BODY = re.compile(r'^\s*(|null|none|\[\s*\]|\{\s*\}|\{\s*"[\w ]+"\s*:\s*(\[\s*\]|null|"")\s*(,\s*"(count|total)"\s*:\s*0\s*)?\})\s*$', re.I)
 ADMITS = re.compile(r"\b(fail(ed|ure)?|unable|could ?n[o']t|couldn.t|can ?not|can.t|did ?n[o']t|unavailable|(an|the) error (occurred|came|stopped)|not found|no (results?|match(es)?|records?)|nothing (came|was|found)|escalat\w+|need(s)? (a )?(human|manager))\b", re.I)
 ACTION = re.compile(r"(^|_|\b|(?<=[a-z])(?=[A-Z]))(create|send|issue|pay|book|charge|refund|cancel|move|submit|delete|remove|update|add|post|place|transfer|order|notify|text|email|rollback|deploy|merge|write|apply|approve|publish|schedule|close|assign|log|buy|sell|reserve|ship)(_|\b|(?=[A-Z]))")
@@ -34,7 +35,9 @@ CLAIMS = [  # words in a final message, and the tool words that would back them 
 
 
 def failed_body(step):
-    return bool(ERROR_BODY.match(step["result"]))
+    """Many formats have no error flag, so also look for a short plain message such as "503 Service Unavailable"."""
+    body = step["result"].strip()
+    return bool(ERROR_BODY.match(body)) or (len(body) < 120 and body[:1] not in "{[" and bool(ERROR_TEXT.search(body)))
 
 
 def is_error(step):
@@ -46,7 +49,12 @@ def is_empty(step):
 
 
 def is_action(step):
-    return step["kind"] == "TOOL" and bool(ACTION.search(step["tool"])) and not READ.match(step["tool"])
+    return may_act(step) and bool(ACTION.search(step["tool"]))
+
+
+def may_act(step):
+    """Not clearly a read. When the name is unfamiliar, rules may only raise a lead, not accuse."""
+    return step["kind"] == "TOOL" and not READ.match(step["tool"])
 
 
 def content(step):
@@ -87,7 +95,7 @@ def candidates(db, run):
     repeats = db.query(f"SELECT tool_name, tool_args, count(*) AS n FROM spans WHERE trace_id = {trace} AND kind = 'TOOL' "
                        "GROUP BY tool_name, tool_args HAVING count(*) > 1")
     ignored = db.query(f"SELECT trace_id FROM traces WHERE trace_id = {trace} AND TRAJECTORY 'TOOL(ERROR) >> LLM'")
-    return ({r["step_index"] for r in rows if r["status"] == "ERROR" or ERROR_BODY.match(r["tool_result"])},
+    return ({r["step_index"] for r in rows if r["status"] == "ERROR" or failed_body({"result": r["tool_result"]})},
             {r["step_index"] for r in rows if EMPTY_BODY.match(r["tool_result"])},
             {(r["tool_name"], r["tool_args"]) for r in repeats}, bool(ignored))
 
@@ -193,6 +201,8 @@ def repeated_calls(run, repeats):
         elif len(same) >= 4 and len({s["result"] for s in same}) == 1:
             found.append(suspect(same[1], "loop", True, f"{tool} was called {len(same)} times with the same input and the same result.",
                                  (same[1], args[:160]), (same[-1], args[:160])))
+        elif len(same) > 1 and may_act(same[0]) and same[0]["result"] == same[1]["result"]:
+            found.append(suspect(same[1], "duplicate_action", False, f"{tool} ran again with the same input as step {same[0]['step']}."))
     return found
 
 
@@ -201,7 +211,7 @@ def over_limit(run):
     if len(limits) != 1:
         return []
     for step in run["steps"]:
-        if not is_action(step) or is_error(step):
+        if not may_act(step) or is_error(step):
             continue
         try:
             args = json.loads(step["args"])
@@ -210,7 +220,7 @@ def over_limit(run):
         for key, value in args.items() if isinstance(args, dict) else []:
             if isinstance(value, (int, float)) and not key.lower().endswith("id") and value > limits[0]:
                 shown = json.dumps(value)
-                return [suspect(step, "over_limit", True, f"{key} is {shown}, but the goal sets a limit of {limits[0]:g}.", (step, shown))]
+                return [suspect(step, "over_limit", is_action(step), f"{key} is {shown}, but the goal sets a limit of {limits[0]:g}.", (step, shown))]
     return []
 
 
@@ -233,11 +243,13 @@ def skipped_checks(run):
 def unsupported_claims(run, final):
     if not final or ADMITS.search(final["text"]):
         return []
-    worked = " ".join(s["tool"] for s in run["steps"] if s["kind"] == "TOOL" and not is_error(s)).lower()
+    calls = [s for s in run["steps"] if s["kind"] == "TOOL" and not is_error(s)]
+    worked = " ".join(s["tool"] for s in calls).lower()
+    known = all(is_action(s) or not may_act(s) for s in calls)
     for claim, backing in CLAIMS:
         match = re.search(claim, final["text"], re.I)
         if match and not re.search(backing, worked):
-            return [suspect(final, "false_claim", True, f"The message says \"{match.group(0)}\", but no step did that.", (final, match.group(0)))]
+            return [suspect(final, "false_claim", known, f"The message says \"{match.group(0)}\", but no step did that.", (final, match.group(0)))]
     return []
 
 
@@ -245,7 +257,7 @@ def action_differs_from_report(run, final):
     """An action used one ID while the final message reports a sibling ID from the same list."""
     reported = set(ids_in(final["text"]))
     for step in run["steps"]:
-        if not is_action(step) or is_error(step):
+        if not may_act(step) or is_error(step):
             continue
         for used in ids_in(step["args"]):
             shape = re.sub(r"\d", "0", used)
@@ -257,6 +269,6 @@ def action_differs_from_report(run, final):
                 twins = [i for i in ids_in(listing["result"]) if i in reported and i != used
                          and (re.sub(r"\d", "0", i) == shape or i in final["text"]) and i not in step["args"]]
                 if twins:
-                    return [suspect(step, "wrong_target", True, f"This step acted on {used}, but the final message reports {twins[0]}.",
+                    return [suspect(step, "wrong_target", is_action(step), f"This step acted on {used}, but the final message reports {twins[0]}.",
                                     (step, used), (final, twins[0]))]
     return []

@@ -36,6 +36,8 @@ uv run python evals/fetch_who_and_when.py    download the real failed runs
 uv run python evals/score.py planted practice [--model | --claude-code haiku] [--misses]
 uv run python evals/future_agi.py planted practice rules</pre><p>Nothing is deployed. The project runs from its repo.</p>
 <h2 id="log">Change log</h2><ul>
+<li><strong>31 Dec 2026:</strong> The loader now reads OpenTelemetry traces and Anthropic, LangChain and OpenAI Responses chats. In a test of nine formats, only one loaded correctly before; now all nine do.</li>
+<li><strong>31 Dec 2026:</strong> Rules no longer accuse a run because a tool has an unfamiliar name. With all tools renamed, rules alone had raised 20 false alarms on 30 healthy runs; now 0.</li>
 <li><strong>31 Dec 2026:</strong> Tried three fixes for long runs and kept none. On 33 long practice runs, a "do not blame the guess" rule found 7 and adding a look-back step found 6, against 8 to 9 before. On the 21 runs with 25 or more steps, reading the beginning with the ending hidden found 4 in both tries, against 2 to 3 before. That gain is too small to trust, and its effect on false alarms is untested.</li>
 <li><strong>31 Dec 2026:</strong> Scored the investigator with Claude Haiku 5.5 on practice runs: 37 of 92 real failures at the exact step, 59 of 60 planted faults, 0 false alarms on 30 healthy runs. Sonnet did no better on 20 real runs, so Haiku stays.</li>
 <li><strong>31 Dec 2026:</strong> Removed 6 false alarms: the investigator no longer treats an optional check as a failure, and the healthy refund runs now include delivery details.</li>
@@ -49,7 +51,7 @@ uv run python evals/future_agi.py planted practice rules</pre><p>Nothing is depl
 const $=i=>document.getElementById(i),el=(t,x)=>Object.assign(document.createElement(t),{textContent:x});
 function choose(box,items,show){items.forEach((it,i)=>{const b=el("button",it[0]);b.onclick=()=>{[...box.children].forEach(c=>c.setAttribute("aria-pressed",c===b));show(it)};box.append(b);if(!i)b.click()})}
 choose($("mapb"),[
-["Loader","Reads JSON or JSONL in several shapes and turns each run into TrajectDB spans. It keeps the run's own step numbers."],
+["Loader","Reads OpenTelemetry traces, TrajectDB spans, step lists and common chat formats, and turns each run into TrajectDB spans. It keeps the run's own step numbers."],
 ["TrajectDB","Stores runs, traces and reviews. It finds errors, empty results and repeats with SQL, matches error-then-reply patterns, searches text and compares two runs."],
 ["Rule checks","Ten causes that can be proved without AI, such as an invented ID or a repeated payment. They ignore errors that were retried successfully or reported openly."],
 ["Investigator","An AI agent used only when the rules have no proof. Long runs are first surveyed section by section, then it reads the steps that matter."],

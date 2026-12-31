@@ -38,7 +38,7 @@ uv run step14 diagnose samples
 
 ## Give it your runs
 
-`step14 diagnose` takes a JSON or JSONL file, or a folder of them, and writes `results/diagnosis.json`. It reads TrajectDB spans, simple step lists and chat histories with tool calls. The smallest useful run:
+`step14 diagnose` takes a JSON or JSONL file, or a folder of them, and writes `results/diagnosis.json`. It reads OpenTelemetry traces (including traceAI's), TrajectDB spans, simple step lists, and chat histories in the OpenAI, Anthropic and LangChain styles. In a folder, files that are not agent runs are skipped with a message. The smallest useful run:
 
 ```json
 {"id": "run-1", "goal": "Email Bo", "steps": [
@@ -104,7 +104,7 @@ Add `--model` to use your configured AI service. We scored with `--claude-code h
 
 - It is weak on long runs whose mistakes leave no error. On the 21 practice runs with 25 or more steps, it found the exact step in 3. It tends to blame the late step where the agent guessed, while people blamed the early step that missed the information.
 - It names one step, the earliest one it can prove. Runs with several unrelated faults show only the first.
-- The rules understand English tool names and messages.
+- The rules understand English tool names and messages. When a name is unfamiliar they raise a lead for the AI investigator, not an accusation, so `--no-model` finds less on such runs. With every tool renamed and every ID changed, Step 14 with AI found the exact step in 47 of the 60 planted faults, with 0 false alarms on 30 healthy runs.
 - The page has no login and listens only on your own computer.
 - With a cloud model, the text of your runs is sent to that provider.
 
